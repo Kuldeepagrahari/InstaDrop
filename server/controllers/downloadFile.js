@@ -10,7 +10,7 @@ export default async function downloadFile(req, res, next) {
             _id: itemId, roomId: roomId.toUpperCase(), type: "file"
         }).select("+fileData");
 
-        if (!item?.fileData) {
+        if (!item?.fileData || (item.expiresAt && item.expiresAt.getTime() <= Date.now())) {
             return res.status(404).json({ message: "File not found" });
         }
         res.attachment(item.fileName);

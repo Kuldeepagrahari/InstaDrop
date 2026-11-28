@@ -149,7 +149,8 @@ export const sendItem = async (roomId, payload) => {
     );
 
     if (response.status === 413) {
-        throw new Error(payload.file ? "Files must be 1 MiB or smaller" : "Message is too large");
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.message || (payload.file ? "Files must be 1 MiB or smaller" : "Message is too large"));
     }
 
     const data = await response.json();

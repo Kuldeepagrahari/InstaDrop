@@ -22,11 +22,13 @@ const itemSchema = new mongoose.Schema({
   fileSize: Number,
   fileData: { type: Buffer, select: false },
   senderName: String,
+  expiresAt: { type: Date, expires: 0 },
 
   createdAt: {
     type: Date,
     default: Date.now
   }
 });
+itemSchema.index({ roomId: 1, createdAt: -1 });
 const Item = mongoose.model("Item", itemSchema);
 export default Item;

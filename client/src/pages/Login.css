@@ -18,16 +18,16 @@
     width: min(440px, 100%);
     padding: 39px 38px 34px;
     text-align: center;
-    border: 1px solid rgba(255, 255, 255, 0.085);
+    border: 1px solid rgba(var(--tint-rgb), 0.085);
     border-radius: 25px;
     background:
         radial-gradient(circle at 50% -10%, rgba(105, 90, 255, 0.12), transparent 40%),
-        rgba(15, 15, 20, 0.78);
+        var(--surface);
     backdrop-filter: blur(28px);
     -webkit-backdrop-filter: blur(28px);
     box-shadow:
         0 30px 100px rgba(0, 0, 0, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.025);
+        inset 0 1px 0 rgba(var(--tint-rgb), 0.025);
 }
 
 .auth-card::before {
@@ -55,7 +55,7 @@
     justify-content: center;
     border: 1px solid rgba(135, 120, 255, 0.17);
     border-radius: 16px;
-    color: #a49bff;
+    color: var(--accent);
     background:
         linear-gradient(135deg, rgba(105, 90, 255, 0.16), rgba(59, 130, 246, 0.07));
     box-shadow: 0 14px 35px rgba(73, 61, 190, 0.12);
@@ -63,7 +63,7 @@
 
 .auth-card h1 {
     margin-top: 23px;
-    color: #f5f5f8;
+    color: var(--ink);
     font-size: 27px;
     line-height: 1.15;
     letter-spacing: -0.035em;
@@ -72,7 +72,7 @@
 .auth-card > p {
     width: min(340px, 100%);
     margin: 11px auto 27px;
-    color: #858590;
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.7;
 }
@@ -100,7 +100,7 @@
     align-items: center;
     gap: 12px;
     margin: 21px 0;
-    color: #555660;
+    color: var(--muted);
     font-size: 11px;
 }
 
@@ -109,13 +109,13 @@
     content: "";
     height: 1px;
     flex: 1;
-    background: rgba(255, 255, 255, 0.065);
+    background: rgba(var(--tint-rgb), 0.065);
 }
 
 .auth-note {
     display: block;
     margin-top: 13px;
-    color: #5d5e68;
+    color: var(--muted);
     font-size: 10px;
     line-height: 1.55;
 }
@@ -125,7 +125,7 @@
     padding: 10px 12px;
     border: 1px solid rgba(248, 113, 113, 0.15);
     border-radius: 10px;
-    color: #f28a8a;
+    color: var(--danger);
     background: rgba(248, 113, 113, 0.055);
     font-size: 11px;
     line-height: 1.5;

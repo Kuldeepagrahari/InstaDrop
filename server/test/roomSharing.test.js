@@ -17,12 +17,14 @@ const { default: router } = await import("../routes/roomRoutes.js");
 const { default: Room } = await import("../models/rooms.js");
 const { default: Item } = await import("../models/items.js");
 const { default: User } = await import("../models/users.js");
+const { default: ShareBudget } = await import("../models/shareBudget.js");
 
 test("shares saved text and files only with authenticated clients in the same room", { timeout: 10000 }, async (t) => {
     const roomId = "ABCDEF";
     const otherRoom = "123456";
     const origin = "http://localhost:5173";
     const stored = new Map();
+    let reservedBytes = 0;
     const lookup = (filter) => [roomId, otherRoom].includes(filter.roomId);
 
     t.mock.method(adminAuth, "verifyIdToken", async (token) => {
@@ -32,6 +34,12 @@ test("shares saved text and files only with authenticated clients in the same ro
     t.mock.method(User, "findOne", async () => ({ name: "Sender" }));
     t.mock.method(Room, "findOne", async (filter) => lookup(filter) ? filter : null);
     t.mock.method(Room, "exists", async (filter) => lookup(filter));
+    t.mock.method(ShareBudget, "updateOne", async (filter, update) => {
+        if (update.$setOnInsert) return { modifiedCount: 0 };
+        if (reservedBytes > filter.bytes.$lte) return { modifiedCount: 0 };
+        reservedBytes += update.$inc.bytes;
+        return { modifiedCount: 1 };
+    });
     t.mock.method(Item, "create", async (fields) => {
         const item = new Item(fields);
         await item.validate();
@@ -107,6 +115,7 @@ test("shares saved text and files only with authenticated clients in the same ro
     const message = await share({ content: " Hello room " });
     assert.equal(message.content, "Hello room");
     assert.equal(message.senderName, "Sender");
+    assert.equal(Date.parse(message.expiresAt) - Date.parse(message.createdAt), 86400000);
 
     const bytes = Buffer.from([0x00, 0x10, 0xff]);
     const file = await share({ file: { name: "example.bin", data: bytes.toString("base64") } });
@@ -121,6 +130,7 @@ test("shares saved text and files only with authenticated clients in the same ro
     assert.equal(download.status, 200);
     assert.match(download.headers.get("content-disposition"), /attachment; filename="example.bin"/);
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes);
+    assert.equal(reservedBytes, 2048 + bytes.length + Buffer.byteLength(message.content));
 
     const oversized = await fetch(uploadUrl, {
         method: "POST",
@@ -129,6 +139,17 @@ test("shares saved text and files only with authenticated clients in the same ro
     });
     assert.equal(oversized.status, 413);
     await oversized.arrayBuffer();
+    assert.equal(stored.size, 2);
+
+    stored.get(file._id).expiresAt = new Date(0);
+    assert.equal((await fetch(downloadUrl, { headers })).status, 404);
+
+    reservedBytes = 64 * 1024 * 1024;
+    const overBudget = await fetch(uploadUrl, {
+        method: "POST", headers, body: JSON.stringify({ content: "At capacity" })
+    });
+    assert.equal(overBudget.status, 429);
+    await overBudget.arrayBuffer();
     assert.equal(stored.size, 2);
 
     // A marker acts as a barrier on the unrelated socket, whose frames arrive in order.

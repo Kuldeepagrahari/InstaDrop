@@ -7,6 +7,8 @@ import mongo from "./utils/db.js"
 import router from "./routes/roomRoutes.js"
 import { adminAuth } from "./config/firebaseAdmin.js"
 import Room from "./models/rooms.js"
+import Item from "./models/items.js"
+import ShareBudget from "./models/shareBudget.js"
 import { attachRoomSocket } from "./utils/roomSocket.js"
 const app = express();
 const server = createServer(app);
@@ -52,9 +54,13 @@ const PORT = process.env.PORT || 5000;
 
 const runServer = async () => {
     await mongo()
+    await Promise.all([Item.init(), ShareBudget.init()]);
     server.listen(PORT, "0.0.0.0", () => {
         console.log(`Server running on http://localhost:${PORT}`);
     });  
 }
 
-runServer()
+runServer().catch((error) => {
+    console.error("Could not start server:", error.message);
+    process.exitCode = 1;
+});

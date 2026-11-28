@@ -137,6 +137,18 @@ const Room = ({ roomId }) => {
     }, [loadedRoomId, roomId]);
 
     useEffect(() => {
+        const nextExpiry = items.reduce(
+            (earliest, item) => item.expiresAt ? Math.min(earliest, Date.parse(item.expiresAt)) : earliest,
+            Infinity
+        );
+        if (!Number.isFinite(nextExpiry)) return;
+        const timer = window.setTimeout(() => {
+            setItems((current) => current.filter((item) => !item.expiresAt || Date.parse(item.expiresAt) > Date.now()));
+        }, Math.max(0, nextExpiry - Date.now()));
+        return () => window.clearTimeout(timer);
+    }, [items]);
+
+    useEffect(() => {
         const handleKeyDown = (event) => {
             if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                 event.preventDefault();
@@ -535,7 +547,7 @@ const Room = ({ roomId }) => {
                                 {items.length}
                             </span>
                         </div>
-                        <p>Everything shared in this room appears here.</p>
+                        <p>New shares expire after 24 hours. Save anything you need before then.</p>
                     </div>
 
                     <div className="shared-online">

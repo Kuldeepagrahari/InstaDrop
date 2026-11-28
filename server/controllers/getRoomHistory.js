@@ -16,7 +16,8 @@ const getRoomHistory = async (req, res) => {
         }
 
         const items = await Item.find({
-            roomId
+            roomId,
+            $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }]
         })
             .sort({ createdAt: -1 })
             .limit(50);
