@@ -337,6 +337,14 @@
     box-shadow: 0 0 0 3px rgba(105,90,255,.045);
 }
 
+.composer-file input[type="file"] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 20px;
+    font: inherit;
+    color: inherit;
+}
+
 .composer-textarea {
     width: 100%;
     min-height: 170px;

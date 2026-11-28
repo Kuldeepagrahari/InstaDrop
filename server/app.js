@@ -1,17 +1,32 @@
 import express from "express"
+import { createServer } from "node:http"
 import cors from "cors"
 import dotenv from "dotenv"
 dotenv.config()
 import mongo from "./utils/db.js"
 import router from "./routes/roomRoutes.js"
+import { adminAuth } from "./config/firebaseAdmin.js"
+import Room from "./models/rooms.js"
+import { attachRoomSocket } from "./utils/roomSocket.js"
 const app = express();
+const server = createServer(app);
+const allowedOrigins = [
+    "https://instadrop-sigma.vercel.app",
+    process.env.CLIENT_ORIGIN,
+    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:5173", "http://127.0.0.1:5173"] : [])
+].filter(Boolean);
+
+app.locals.publishRoomItem = attachRoomSocket(server, {
+    verifyToken: (token) => adminAuth.verifyIdToken(token),
+    roomExists: (roomId) => Room.exists({ roomId }),
+    allowedOrigins
+});
 
 app.use(cors({
-    origin: "https://instadrop-sigma.vercel.app",
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));
-app.use(express.json());
 app.get("/", (req, res) => {
     res.json({
         message: "QuickDrop server is running"
@@ -37,7 +52,7 @@ const PORT = process.env.PORT || 5000;
 
 const runServer = async () => {
     await mongo()
-    app.listen(PORT, "0.0.0.0", () => {
+    server.listen(PORT, "0.0.0.0", () => {
         console.log(`Server running on http://localhost:${PORT}`);
     });  
 }

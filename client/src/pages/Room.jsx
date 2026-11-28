@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
     ArrowLeft,
     Check,
-    ChevronDown,
+    Download,
     Clipboard,
     Copy,
     Link as LinkIcon,
@@ -21,17 +21,29 @@ import { useAuth } from "../context/AuthContext.jsx";
 import {
     clearRoom,
     deleteRoom,
+    downloadItem,
     getItems,
     getRoom,
     sendItem
 } from "../services/api.js";
+import { mergeItems, subscribeToRoomItems } from "../services/roomItems.js";
 import "./Room.css"
 
 const tabs = [
     { id: "text", label: "Text", icon: FileText },
     { id: "link", label: "Link", icon: LinkIcon },
-    { id: "code", label: "Code", icon: Code2 }
+    { id: "code", label: "Code", icon: Code2 },
+    { id: "file", label: "File", icon: FileText }
 ];
+
+const MAX_FILE_SIZE = 1024 * 1024;
+
+const encodeFile = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(new Error("Could not read the file"));
+    reader.readAsDataURL(file);
+});
 
 const formatTime = (dateValue) => {
     if (!dateValue) return "Just now";
@@ -64,15 +76,18 @@ const isProbablyUrl = (value) => {
     }
 };
 
-const Room = () => {
-    const { roomId } = useParams();
+const Room = ({ roomId }) => {
     const navigate = useNavigate();
     const { user } = useAuth();
 
     const [room, setRoom] = useState(null);
     const [items, setItems] = useState([]);
     const [content, setContent] = useState("");
+    const [file, setFile] = useState(null);
+    const [connectionStatus, setConnectionStatus] = useState("Connecting…");
     const [activeTab, setActiveTab] = useState("text");
+
+    const canSend = activeTab === "file" ? Boolean(file) : Boolean(content.trim());
 
     const [loading, setLoading] = useState(true);
     const [sending, setSending] = useState(false);
@@ -89,6 +104,7 @@ const Room = () => {
     );
 
     useEffect(() => {
+        let cancelled = false;
         const loadRoom = async () => {
             try {
                 setLoading(true);
@@ -99,24 +115,33 @@ const Room = () => {
                     getItems(roomId)
                 ]);
 
-                setRoom(roomData);
-                setItems(itemData);
+                if (!cancelled) {
+                    setRoom(roomData);
+                    setItems(itemData);
+                }
             } catch (err) {
-                setError(err.message || "Could not load this room");
+                if (!cancelled) setError(err.message || "Could not load this room");
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         };
 
         loadRoom();
+        return () => { cancelled = true; };
     }, [roomId]);
+
+    const loadedRoomId = room?.roomId;
+    useEffect(() => {
+        if (loadedRoomId !== roomId.toUpperCase()) return;
+        return subscribeToRoomItems(loadedRoomId, setItems, setConnectionStatus);
+    }, [loadedRoomId, roomId]);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
             if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                 event.preventDefault();
 
-                if (content.trim() && !sending) {
+                if (canSend && !sending) {
                     document.getElementById("quickdrop-send-form")?.requestSubmit();
                 }
             }
@@ -124,21 +149,32 @@ const Room = () => {
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [content, sending]);
+    }, [canSend, sending]);
 
     const handleSend = async (event) => {
         event.preventDefault();
 
-        if (!content.trim() || sending) return;
+        if (!canSend || sending) return;
+        const fileInput = event.currentTarget.elements.namedItem("sharedFile");
 
         try {
             setSending(true);
             setError("");
 
-            const item = await sendItem(roomId, content);
-
-            setItems((current) => [item, ...current]);
-            setContent("");
+            if (activeTab === "file" && file.size > MAX_FILE_SIZE) {
+                throw new Error("Files must be 1 MiB or smaller");
+            }
+            const payload = activeTab === "file"
+                ? { file: { name: file.name, data: await encodeFile(file) } }
+                : { content };
+            const item = await sendItem(roomId, payload);
+            setItems((current) => mergeItems(current, [item]));
+            if (fileInput) {
+                fileInput.value = "";
+                setFile(null);
+            } else {
+                setContent("");
+            }
         } catch (err) {
             setError(err.message || "Could not send item");
         } finally {
@@ -210,11 +246,9 @@ const Room = () => {
     };
 
     const handleTabChange = (tab) => {
+        if (tab === activeTab) return;
         setActiveTab(tab);
-
-        if (tab === "link") {
-            setContent((current) => current);
-        }
+        setFile(null);
     };
 
     const placeholder = {
@@ -304,15 +338,15 @@ const Room = () => {
                     <p className="room-subtitle">
                         Room code: {room?.roomId || roomId}
                         <br />
-                        Share text, links and code instantly with everyone in
+                        Share text, links, code and files instantly with everyone in
                         this room.
                     </p>
                 </div>
 
                 <div className="room-meta">
-                    <div className="connection-pill">
-                        <span className="room-live-dot" />
-                        Live connection
+                    <div className="connection-pill" role="status">
+                        {connectionStatus === "Live connection" && <span className="room-live-dot" />}
+                        {connectionStatus}
                     </div>
 
                     {isOwner && (
@@ -427,6 +461,7 @@ const Room = () => {
                                 }`}
                                 onClick={() => handleTabChange(tab.id)}
                                 type="button"
+                                disabled={sending}
                             >
                                 <Icon size={15} />
                                 {tab.label}
@@ -440,18 +475,29 @@ const Room = () => {
                     className={`composer-input-wrap composer-${activeTab}`}
                     onSubmit={handleSend}
                 >
-                    <textarea
-                        className="composer-textarea"
-                        value={content}
-                        onChange={(event) => setContent(event.target.value)}
-                        placeholder={placeholder}
-                        spellCheck={activeTab !== "code"}
-                        autoComplete="off"
-                    />
+                    {activeTab === "file" ? (
+                        <input
+                            name="sharedFile"
+                            type="file"
+                            aria-label="File to share"
+                            disabled={sending}
+                            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                        />
+                    ) : (
+                        <textarea
+                            className="composer-textarea"
+                            value={content}
+                            onChange={(event) => setContent(event.target.value)}
+                            placeholder={placeholder}
+                            spellCheck={activeTab !== "code"}
+                            disabled={sending}
+                            autoComplete="off"
+                        />
+                    )}
 
                     <div className="composer-footer">
                         <div className="composer-info">
-                            <span>{content.length.toLocaleString()} characters</span>
+                            <span>{activeTab === "file" ? "Up to 1 MiB" : content.length.toLocaleString() + " characters"}</span>
 
                             {activeTab === "link" && content.trim() && (
                                 <span
@@ -471,7 +517,7 @@ const Room = () => {
                         <button
                             className="send-button"
                             type="submit"
-                            disabled={!content.trim() || sending}
+                            disabled={!canSend || sending}
                         >
                             <Send size={16} />
                             {sending ? "Sending..." : "Send"}
@@ -494,7 +540,7 @@ const Room = () => {
 
                     <div className="shared-online">
                         <Users size={15} />
-                        <span>Live</span>
+                        <span>{connectionStatus === "Live connection" ? "Live" : connectionStatus}</span>
                     </div>
                 </div>
 
@@ -510,7 +556,7 @@ const Room = () => {
 
                         <h3>Your room is ready</h3>
                         <p>
-                            Paste text, links, or code above to share it
+                            Share text, links, code, or files above to send them
                             instantly with everyone in this room.
                         </p>
                     </motion.div>
@@ -531,20 +577,14 @@ const Room = () => {
                                     <div className="item-card-top">
                                         <div className="sender-info">
                                             <div className="sender-avatar">
-                                                {(user?.displayName ||
-                                                    user?.email ||
-                                                    "U")
+                                                {(item.senderName || "U")
                                                     .charAt(0)
                                                     .toUpperCase()}
                                             </div>
 
                                             <div>
                                                 <strong>
-                                                    {user?.displayName ||
-                                                        user?.email?.split(
-                                                            "@"
-                                                        )[0] ||
-                                                        "You"}
+                                                    {item.senderName || "Unknown sender"}
                                                 </strong>
                                                 <span>
                                                     {formatTime(
@@ -561,23 +601,35 @@ const Room = () => {
                                                     : item.type?.toUpperCase()}
                                             </span>
 
-                                            <button
-                                                className="item-copy-button"
-                                                onClick={() =>
-                                                    handleCopy(
-                                                        item.content,
-                                                        item._id || index
-                                                    )
-                                                }
-                                                title="Copy item"
-                                            >
-                                                {copied ===
-                                                (item._id || index) ? (
-                                                    <Check size={15} />
-                                                ) : (
-                                                    <Copy size={15} />
-                                                )}
-                                            </button>
+                                            {item.type === "file" ? (
+                                                <button
+                                                    className="item-copy-button"
+                                                    type="button"
+                                                    aria-label={"Download " + item.fileName}
+                                                    title="Download file"
+                                                    onClick={() => downloadItem(roomId, item).catch((err) => setError(err.message))}
+                                                >
+                                                    <Download size={15} />
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    className="item-copy-button"
+                                                    onClick={() =>
+                                                        handleCopy(
+                                                            item.content,
+                                                            item._id || index
+                                                        )
+                                                    }
+                                                    title="Copy item"
+                                                >
+                                                    {copied ===
+                                                    (item._id || index) ? (
+                                                        <Check size={15} />
+                                                    ) : (
+                                                        <Copy size={15} />
+                                                    )}
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
 
@@ -588,7 +640,9 @@ const Room = () => {
                                                 : ""
                                         }`}
                                     >
-                                        {isProbablyUrl(item.content) ? (
+                                        {item.type === "file" ? (
+                                            <span>{item.fileName} ({item.fileSize.toLocaleString()} bytes)</span>
+                                        ) : isProbablyUrl(item.content) ? (
                                             <a
                                                 href={item.content}
                                                 target="_blank"
@@ -611,4 +665,7 @@ const Room = () => {
     );
 };
 
-export default Room;
+export default function RoomPage() {
+    const { roomId } = useParams();
+    return <Room key={roomId} roomId={roomId} />;
+}

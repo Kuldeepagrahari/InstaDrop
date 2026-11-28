@@ -9,14 +9,19 @@ const itemSchema = new mongoose.Schema({
 
   type: {
     type: String,
-    enum: ["text"],
+    enum: ["text", "file"],
     default: "text"
   },
 
   content: {
     type: String,
-    required: true
+    required() { return this.type === "text"; }
   },
+
+  fileName: String,
+  fileSize: Number,
+  fileData: { type: Buffer, select: false },
+  senderName: String,
 
   createdAt: {
     type: Date,

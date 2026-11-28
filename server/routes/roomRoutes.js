@@ -7,6 +7,7 @@ import getCreatedRooms from "../controllers/getCreatedRooms.js";
 import joinRoom from "../controllers/joinRoom.js";
 import getRoomHistory from "../controllers/getRoomHistory.js";
 import sendMessage from "../controllers/sendMessage.js";
+import downloadFile from "../controllers/downloadFile.js";
 import clearRoom from "../controllers/clearRoom.js";
 import deleteRoom from "../controllers/deleteRoom.js";
 
@@ -14,6 +15,7 @@ const router = express.Router();
 
 router.post(
     "/",
+    express.json(),
     authMiddleware,
     createRoom
 );
@@ -40,8 +42,11 @@ router.delete(
 router.post(
     "/:roomId/items",
     authMiddleware,
+    express.json({ limit: "1500kb" }),
     sendMessage
 );
+
+router.get("/:roomId/items/:itemId/file", authMiddleware, downloadFile);
 
 router.get(
     "/:roomId/items",
