@@ -1,4 +1,4 @@
-import { HashRouter as Router, BrowserRouter, Route, Routes } from "react-router-dom";
+import { HashRouter as Router, Route, Routes, useLocation } from "react-router-dom";
 
 import Navbar from "./components/Navbar.jsx";
 
@@ -8,13 +8,20 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import CreateRoom from "./pages/CreateRoom.jsx";
 import JoinRoom from "./pages/JoinRoom.jsx";
 import Room from "./pages/Room.jsx";
+import TransferScene from "./components/TransferScene.jsx";
 
 import { AuthProvider } from "./context/AuthContext.jsx";
+
+function PageBackdrop() {
+    const { pathname } = useLocation();
+    return pathname === "/" ? null : <TransferScene />;
+}
 
 const App = () => {
     return (
         <Router>
             <AuthProvider>
+                <PageBackdrop />
                 <Navbar />
 
                 <Routes>

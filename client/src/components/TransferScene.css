@@ -1,0 +1,55 @@
+.transfer-scene {
+    pointer-events: none;
+}
+
+.transfer-scene canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.transfer-scene-hero {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: clamp(168px, 20vw, 244px);
+    margin: 4px 0;
+    background: radial-gradient(ellipse at center, #8065fc33, transparent 65%);
+}
+
+.transfer-scene-hero:not(:has(canvas))::before {
+    content: "";
+    width: 100px;
+    aspect-ratio: 1;
+    transform: rotate(28deg);
+    border: 1px solid #9b84ff;
+    border-radius: 30px;
+    background: linear-gradient(145deg, #ab91ff70, #5b70f326);
+    box-shadow: inset 0 0 28px #be9fff66, 0 0 44px #7d62fa44;
+}
+
+.transfer-scene-page {
+    position: fixed;
+    inset: 64px 0 0;
+    overflow: hidden;
+    z-index: -1;
+    background:
+        radial-gradient(ellipse at 88% 26%, #775aff20, transparent 33%),
+        radial-gradient(ellipse at 12% 88%, #559fff17, transparent 27%);
+}
+
+.transfer-scene-page canvas {
+    position: absolute;
+    inset: 0 0 auto auto;
+    opacity: .22;
+    transform: translate(26%, -12%);
+}
+
+@media (max-width: 680px) {
+    .transfer-scene-page canvas { opacity: .12; }
+    .transfer-scene-hero { height: 174px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .transfer-scene canvas { display: none; }
+}

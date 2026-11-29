@@ -102,7 +102,7 @@
     grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-    margin: 48px 0;
+    margin: 8px 0 22px;
 }
 
 .drop-device {

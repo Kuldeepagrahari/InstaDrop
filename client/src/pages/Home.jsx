@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowDown, ArrowRight, Clock3, Download, FileText, Hash, Link2, Send, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import TransferScene from "../components/TransferScene.jsx";
 import "./Home.css";
 
 const steps = [
@@ -99,6 +100,7 @@ export default function Home() {
                 <div className="drop-demo" aria-hidden="true">
                     <div className="drop-ambient" />
                     <div className="drop-demo-header"><Sparkles size={17} /> Live room</div>
+                    <TransferScene hero />
                     <div className="drop-transfer">
                         <div className="drop-device">
                             <span>Sending device</span>

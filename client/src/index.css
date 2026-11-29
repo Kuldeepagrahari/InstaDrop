@@ -35,6 +35,7 @@
 }
 
 body {
+    isolation: isolate;
     min-width: 320px;
     min-height: 100vh;
     background: var(--page-bg);
